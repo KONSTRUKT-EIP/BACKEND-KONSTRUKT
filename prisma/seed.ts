@@ -16,6 +16,8 @@ import {
 import bcrypt from 'bcrypt';
 import { createHash } from 'node:crypto';
 import { seedDemoLots } from './demo/lots';
+import { seedDemoConcrete } from './demo/concrete';
+import { seedDemoMesh } from './demo/mesh';
 
 const prisma = new PrismaClient();
 
@@ -472,6 +474,8 @@ async function seedSite(
   });
 
   await seedDemoLots(prisma, site.id);
+  await seedDemoConcrete(prisma, site.id);
+  await seedDemoMesh(prisma, site.id);
 
   const zones: Array<{ id: string; name: string }> = [];
   for (let zoneIndex = 0; zoneIndex < zoneTemplates.length; zoneIndex += 1) {
