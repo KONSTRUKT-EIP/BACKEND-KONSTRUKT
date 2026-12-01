@@ -18,6 +18,8 @@ import { ResourceUsagesModule } from './modules/resource-usages/resource-usages.
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { SiteMembershipModule } from './modules/site-memberships/site-membership.module';
 import { LotsModule } from './modules/lots/lots.module';
+import { ConcreteModule } from './modules/concrete/concrete.module';
+import { MeshModule } from './modules/mesh/mesh.module';
 
 @Controller()
 export class AppController {
@@ -51,6 +53,8 @@ export class AppController {
     InvitationsModule,
     SiteMembershipModule,
     LotsModule,
+    ConcreteModule,
+    MeshModule,
   ],
   controllers: [AppController],
   providers: [

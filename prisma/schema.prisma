@@ -186,6 +186,13 @@ model Site {
 	teams        Team[]
 	photo        SitePhoto?
 	lots         Lot[]
+	concreteZones      ConcreteZone[]
+	concreteStructures ConcreteStructure[]
+	concretePours      ConcretePour[]
+	meshLot            MeshLot?
+	meshPanelTypes     MeshPanelType[]
+	meshPlans          MeshPlan[]
+	meshOrders         MeshOrder[]
 
 	@@index([organizationId])
 }
@@ -592,4 +599,152 @@ model LotShipment {
 	lot Lot @relation(fields: [lotId], references: [id], onDelete: Cascade)
 
 	@@index([lotId])
+}
+
+// ---------- Suivi des coulages béton ----------
+
+// Zone de coulage d'un chantier (Infrastructure, Bâtiment A, Extérieur...)
+model ConcreteZone {
+	id        String   @id @default(uuid()) @db.Uuid
+	siteId    String   @db.Uuid
+	label     String
+	position  Int      @default(0)
+	createdAt DateTime @default(now())
+
+	site       Site                @relation(fields: [siteId], references: [id], onDelete: Cascade)
+	structures ConcreteStructure[]
+
+	@@index([siteId])
+}
+
+// Ouvrage béton : volume au marché et volume qui devrait être coulé à date
+model ConcreteStructure {
+	id            String   @id @default(uuid()) @db.Uuid
+	siteId        String   @db.Uuid
+	zoneId        String   @db.Uuid
+	name          String
+	marketVolume  Decimal  @db.Decimal(12, 2)
+	plannedVolume Decimal  @default(0) @db.Decimal(12, 2)
+	position      Int      @default(0)
+	createdAt     DateTime @default(now())
+	updatedAt     DateTime @updatedAt
+
+	site  Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+	zone  ConcreteZone   @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+	pours ConcretePour[]
+
+	@@index([siteId])
+	@@index([zoneId])
+}
+
+// Coulage saisi dans le journal. Le volume peut être inconnu (saisi sans volume).
+// Le coulé réel d'un ouvrage est la somme des volumes de ses coulages.
+model ConcretePour {
+	id          String   @id @default(uuid()) @db.Uuid
+	siteId      String   @db.Uuid
+	structureId String?  @db.Uuid
+	label       String
+	date        DateTime @db.Date
+	volume      Decimal? @db.Decimal(12, 2)
+	createdById String?  @db.Uuid
+	createdAt   DateTime @default(now())
+
+	site      Site               @relation(fields: [siteId], references: [id], onDelete: Cascade)
+	structure ConcreteStructure? @relation(fields: [structureId], references: [id], onDelete: SetNull)
+
+	@@index([siteId, date])
+	@@index([structureId])
+}
+
+// ---------- Armature TS (treillis soudés) ----------
+
+// Paramètres du lot TS d'un chantier : prix d'achat et de pose à la tonne, poids au marché
+model MeshLot {
+	siteId            String   @id @db.Uuid
+	supplier          String
+	purchaseUnitPrice Decimal  @db.Decimal(12, 2)
+	subcontractor     String
+	laborUnitPrice    Decimal  @db.Decimal(12, 2)
+	marketWeight      Decimal  @db.Decimal(12, 3)
+	updatedAt         DateTime @updatedAt
+
+	site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+}
+
+// Type de panneau (PAF V, ST20...) et stock réel compté sur chantier
+model MeshPanelType {
+	id        String @id @default(uuid()) @db.Uuid
+	siteId    String @db.Uuid
+	code      String
+	realStock Int?
+	position  Int    @default(0)
+
+	site       Site            @relation(fields: [siteId], references: [id], onDelete: Cascade)
+	planItems  MeshPlanItem[]
+	orderItems MeshOrderItem[]
+
+	@@unique([siteId, code])
+	@@index([siteId])
+}
+
+// Plan de ferraillage TS : poids (inconnu tant qu'il n'est pas saisi) et panneaux nécessaires
+model MeshPlan {
+	id        String   @id @default(uuid()) @db.Uuid
+	siteId    String   @db.Uuid
+	name      String
+	reference String
+	weight    Decimal? @db.Decimal(10, 3)
+	position  Int      @default(0)
+	createdAt DateTime @default(now())
+
+	site  Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+	items MeshPlanItem[]
+
+	@@index([siteId])
+}
+
+// Panneaux d'un type donné nécessaires à un plan, et combien sont déjà posés
+model MeshPlanItem {
+	id          String @id @default(uuid()) @db.Uuid
+	planId      String @db.Uuid
+	panelTypeId String @db.Uuid
+	quantity    Int
+	posed       Int    @default(0)
+	position    Int    @default(0)
+
+	plan      MeshPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+	panelType MeshPanelType @relation(fields: [panelTypeId], references: [id], onDelete: Cascade)
+
+	@@index([planId])
+	@@index([panelTypeId])
+}
+
+// Commande de panneaux passée au fournisseur
+model MeshOrder {
+	id             String   @id @default(uuid()) @db.Uuid
+	siteId         String   @db.Uuid
+	reference      String
+	orderedAt      DateTime @db.Date
+	weight         Decimal  @db.Decimal(10, 3)
+	purchaseAmount Decimal  @db.Decimal(12, 2)
+	createdById    String?  @db.Uuid
+	createdAt      DateTime @default(now())
+
+	site  Site            @relation(fields: [siteId], references: [id], onDelete: Cascade)
+	items MeshOrderItem[]
+
+	@@index([siteId])
+}
+
+model MeshOrderItem {
+	id          String @id @default(uuid()) @db.Uuid
+	orderId     String @db.Uuid
+	panelTypeId String @db.Uuid
+	quantity    Int
+
+	order     MeshOrder     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+	panelType MeshPanelType @relation(fields: [panelTypeId], references: [id], onDelete: Cascade)
+
+	@@index([orderId])
+	@@index([panelTypeId])
 }
