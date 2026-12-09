@@ -3,6 +3,20 @@ import { JwtStrategy } from '../../../src/modules/auth/jwt.strategy';
 import { PrismaService } from '../../../src/lib/prisma/prisma.service';
 
 describe('JwtStrategy', () => {
+  const originalJwtSecret = process.env.JWT_SECRET;
+
+  beforeAll(() => {
+    process.env.JWT_SECRET = 'test-jwt-secret';
+  });
+
+  afterAll(() => {
+    if (originalJwtSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = originalJwtSecret;
+    }
+  });
+
   it('takes organization context from the authenticated user record, not JWT claims', async () => {
     const findUnique = jest.fn().mockResolvedValue({
       organizationId: 'org-from-auth',

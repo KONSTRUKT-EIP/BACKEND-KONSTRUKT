@@ -93,7 +93,12 @@ export class PrismaSiteRepository implements SiteRepository {
         city: data.city,
         postalCode: data.postalCode,
         startDate: data.startDate ? new Date(data.startDate) : undefined,
-        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        endDate:
+          data.endDate === null
+            ? null
+            : data.endDate
+              ? new Date(data.endDate)
+              : undefined,
         status: data.status as SiteStatus | undefined,
         budget: data.budget,
       },

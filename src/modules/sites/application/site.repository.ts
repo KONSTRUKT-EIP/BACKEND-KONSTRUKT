@@ -17,7 +17,7 @@ export interface SiteUpdateData {
   city?: string;
   postalCode?: string;
   startDate?: string;
-  endDate?: string;
+  endDate?: string | null;
   status?: string;
   budget?: number;
 }

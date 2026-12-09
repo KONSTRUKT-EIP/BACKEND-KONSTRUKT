@@ -52,6 +52,12 @@ describe('site DTOs', () => {
     expect(errors.map((error) => error.property)).toContain('organizationId');
   });
 
+  it('accepts clearing an optional site end date', async () => {
+    const dto = plainToInstance(UpdateSiteDto, { endDate: null });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+  });
+
   it('transforms the explicit archived-sites query flag', async () => {
     const dto = plainToInstance(QuerySitesDto, { includeArchived: 'true' });
 

@@ -115,6 +115,30 @@ describe('PrismaSiteRepository', () => {
     });
   });
 
+  it('clears the optional end date when explicitly set to null', async () => {
+    site.updateMany.mockResolvedValue({ count: 0 });
+
+    await repository.update('org-auth', 'site-1', { endDate: null });
+
+    expect(site.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'site-1',
+        organizationId: 'org-auth',
+        archivedAt: null,
+      },
+      data: {
+        name: undefined,
+        address: undefined,
+        city: undefined,
+        postalCode: undefined,
+        startDate: undefined,
+        endDate: null,
+        status: undefined,
+        budget: undefined,
+      },
+    });
+  });
+
   it('archives within the organization without deleting related data', async () => {
     site.updateMany.mockResolvedValue({ count: 1 });
 
