@@ -36,7 +36,12 @@ export class MeshController {
   constructor(private readonly service: MeshService) {}
 
   @Get()
-  @Roles(UserRole.ADMIN, UserRole.CHEF_PROJET, UserRole.CONDUCTEUR_TRAVAUX)
+  @Roles(
+    UserRole.OWNER,
+    UserRole.ADMIN_ORGANIZATION,
+    UserRole.CHEF_PROJET,
+    UserRole.CONDUCTEUR_TRAVAUX,
+  )
   @ApiOperation({
     summary:
       'Suivi des treillis soudés : panneaux par type, plans, commandes et budget',
@@ -48,7 +53,12 @@ export class MeshController {
   }
 
   @Post('orders')
-  @Roles(UserRole.ADMIN, UserRole.CHEF_PROJET, UserRole.CONDUCTEUR_TRAVAUX)
+  @Roles(
+    UserRole.OWNER,
+    UserRole.ADMIN_ORGANIZATION,
+    UserRole.CHEF_PROJET,
+    UserRole.CONDUCTEUR_TRAVAUX,
+  )
   @ApiOperation({ summary: 'Enregistrer une commande de panneaux' })
   @ApiParam({ name: 'siteId', description: 'UUID du chantier' })
   @ApiResponse({ status: 201, description: 'Commande enregistrée' })
@@ -62,7 +72,12 @@ export class MeshController {
   }
 
   @Patch('panel-types/:panelTypeId/stock')
-  @Roles(UserRole.ADMIN, UserRole.CHEF_PROJET, UserRole.CONDUCTEUR_TRAVAUX)
+  @Roles(
+    UserRole.OWNER,
+    UserRole.ADMIN_ORGANIZATION,
+    UserRole.CHEF_PROJET,
+    UserRole.CONDUCTEUR_TRAVAUX,
+  )
   @ApiOperation({ summary: 'Saisir le stock réel compté sur chantier' })
   @ApiParam({ name: 'siteId', description: 'UUID du chantier' })
   @ApiParam({ name: 'panelTypeId', description: 'UUID du type de panneau' })

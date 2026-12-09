@@ -35,7 +35,12 @@ export class ConcreteController {
   constructor(private readonly service: ConcreteService) {}
 
   @Get()
-  @Roles(UserRole.ADMIN, UserRole.CHEF_PROJET, UserRole.CONDUCTEUR_TRAVAUX)
+  @Roles(
+    UserRole.OWNER,
+    UserRole.ADMIN_ORGANIZATION,
+    UserRole.CHEF_PROJET,
+    UserRole.CONDUCTEUR_TRAVAUX,
+  )
   @ApiOperation({
     summary:
       'Suivi des coulages béton : zones, ouvrages (marché, prévu, coulé) et journal',
@@ -47,7 +52,12 @@ export class ConcreteController {
   }
 
   @Post('pours')
-  @Roles(UserRole.ADMIN, UserRole.CHEF_PROJET, UserRole.CONDUCTEUR_TRAVAUX)
+  @Roles(
+    UserRole.OWNER,
+    UserRole.ADMIN_ORGANIZATION,
+    UserRole.CHEF_PROJET,
+    UserRole.CONDUCTEUR_TRAVAUX,
+  )
   @ApiOperation({ summary: 'Saisir un coulage dans le journal' })
   @ApiParam({ name: 'siteId', description: 'UUID du chantier' })
   @ApiResponse({ status: 201, description: 'Coulage enregistré' })
@@ -61,7 +71,12 @@ export class ConcreteController {
   }
 
   @Delete('pours/:pourId')
-  @Roles(UserRole.ADMIN, UserRole.CHEF_PROJET, UserRole.CONDUCTEUR_TRAVAUX)
+  @Roles(
+    UserRole.OWNER,
+    UserRole.ADMIN_ORGANIZATION,
+    UserRole.CHEF_PROJET,
+    UserRole.CONDUCTEUR_TRAVAUX,
+  )
   @ApiOperation({ summary: 'Supprimer un coulage du journal' })
   @ApiParam({ name: 'siteId', description: 'UUID du chantier' })
   @ApiParam({ name: 'pourId', description: 'UUID du coulage' })
