@@ -17,8 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { WeatherService } from './weather.service';
 import { WeatherQueryDto, WeatherForecastDto } from './dto';
-import { SiteService } from '../sites/site.service';
-import { Inject } from '@nestjs/common';
+import { SiteManagementService } from '../sites/application/site-management.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { requestWithUser } from '../auth/jwt.strategy';
 import {
@@ -33,7 +32,7 @@ import { SiteAction } from '../../shared/authorization/site-policies';
 export class WeatherController {
   constructor(
     private readonly weatherService: WeatherService,
-    @Inject(SiteService) private readonly siteService: SiteService,
+    private readonly siteManagement: SiteManagementService,
   ) {}
   @Get('by-site/:siteId')
   @UseGuards(JwtAuthGuard, SiteAccessGuard)
@@ -62,7 +61,7 @@ export class WeatherController {
     @Param('siteId') siteId: string,
     @Request() request: requestWithUser,
   ): Promise<WeatherForecastDto> {
-    const site = await this.siteService.findOne(
+    const site = await this.siteManagement.findOne(
       siteId,
       request.user.organizationId,
     );

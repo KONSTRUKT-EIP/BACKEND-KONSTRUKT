@@ -1,13 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WeatherController } from '../../../src/modules/weather/weather.controller';
 import { WeatherService } from '../../../src/modules/weather/weather.service';
-import { SiteService } from '../../../src/modules/sites/site.service';
+import { SiteManagementService } from '../../../src/modules/sites/application/site-management.service';
 import { HttpException } from '@nestjs/common';
 import { SiteAccessService } from '../../../src/shared/authorization/site-access.service';
+import type { requestWithUser } from '../../../src/modules/auth/jwt.strategy';
 
 describe('WeatherController', () => {
   let controller: WeatherController;
-  const mockRequest = { user: { organizationId: 'org-a' } } as any;
+  const mockRequest: requestWithUser = {
+    user: { userId: 'user-a', organizationId: 'org-a' },
+  };
 
   const mockWeatherService = {
     getWeatherForecast: jest.fn(),
@@ -46,7 +49,7 @@ describe('WeatherController', () => {
     ],
   };
 
-  const mockSiteService = {
+  const mockSiteManagement = {
     findOne: jest.fn(),
   };
 
@@ -59,8 +62,8 @@ describe('WeatherController', () => {
           useValue: mockWeatherService,
         },
         {
-          provide: SiteService,
-          useValue: mockSiteService,
+          provide: SiteManagementService,
+          useValue: mockSiteManagement,
         },
         {
           provide: SiteAccessService,
@@ -204,7 +207,7 @@ describe('WeatherController', () => {
         updatedAt: new Date(),
       };
 
-      mockSiteService.findOne.mockResolvedValue(mockSite);
+      mockSiteManagement.findOne.mockResolvedValue(mockSite);
       mockWeatherService.getWeatherByCity.mockResolvedValue(
         mockWeatherForecast,
       );
@@ -212,7 +215,10 @@ describe('WeatherController', () => {
       const result = await controller.getWeatherBySite('site-123', mockRequest);
 
       expect(result).toEqual(mockWeatherForecast);
-      expect(mockSiteService.findOne).toHaveBeenCalledWith('site-123', 'org-a');
+      expect(mockSiteManagement.findOne).toHaveBeenCalledWith(
+        'site-123',
+        'org-a',
+      );
       expect(mockWeatherService.getWeatherByCity).toHaveBeenCalledWith('Paris');
     });
 
@@ -232,7 +238,7 @@ describe('WeatherController', () => {
         updatedAt: new Date(),
       };
 
-      mockSiteService.findOne.mockResolvedValue(mockSiteWithoutCity);
+      mockSiteManagement.findOne.mockResolvedValue(mockSiteWithoutCity);
 
       await expect(
         controller.getWeatherBySite('site-123', mockRequest),
@@ -243,14 +249,17 @@ describe('WeatherController', () => {
     });
 
     it("devrait propager l'exception NotFoundException si le site n'existe pas", async () => {
-      mockSiteService.findOne.mockRejectedValue(
+      mockSiteManagement.findOne.mockRejectedValue(
         new HttpException('Site site-999 introuvable', 404),
       );
 
       await expect(
         controller.getWeatherBySite('site-999', mockRequest),
       ).rejects.toThrow(HttpException);
-      expect(mockSiteService.findOne).toHaveBeenCalledWith('site-999', 'org-a');
+      expect(mockSiteManagement.findOne).toHaveBeenCalledWith(
+        'site-999',
+        'org-a',
+      );
     });
   });
 

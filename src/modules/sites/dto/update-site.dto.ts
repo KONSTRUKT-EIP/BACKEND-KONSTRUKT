@@ -35,10 +35,10 @@ export class UpdateSiteDto {
   @IsDateString()
   startDate?: string;
 
-  @ApiPropertyOptional({ example: '2027-01-01' })
+  @ApiPropertyOptional({ example: '2027-01-01', nullable: true })
   @IsOptional()
   @IsDateString()
-  endDate?: string;
+  endDate?: string | null;
 
   @ApiPropertyOptional({ enum: SiteStatus })
   @IsOptional()
