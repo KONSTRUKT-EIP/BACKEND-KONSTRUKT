@@ -28,7 +28,9 @@
     "test:all": "npm run test && npm run test:integration && npm run test:e2e",
     "clean": "rm -rf dist",
     "db:seed": "ts-node prisma/seed.ts",
-    "db:seed-lots": "ts-node prisma/seed-lots.ts"
+    "db:seed-lots": "ts-node prisma/seed-lots.ts",
+    "db:seed-concrete": "ts-node prisma/seed-concrete.ts",
+    "db:seed-mesh": "ts-node prisma/seed-mesh.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
