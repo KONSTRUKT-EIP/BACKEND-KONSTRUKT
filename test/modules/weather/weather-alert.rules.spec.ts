@@ -1,9 +1,13 @@
-import { AlertSeverity } from '@prisma/client';
+import { AlertSeverity, TaskType } from '@prisma/client';
 import { DailyWeatherDto } from '../../../src/modules/weather/dto';
 import {
   buildWeatherAlertMessage,
+  detectRelevantWeatherRisk,
   detectWeatherRisk,
   getDayRange,
+  isUsableForecastDay,
+  isWeatherSensitiveTask,
+  selectWeatherAlternativeDate,
 } from '../../../src/modules/weather/weather-alert.rules';
 
 function buildDay(overrides: Partial<DailyWeatherDto>): DailyWeatherDto {
@@ -26,6 +30,92 @@ describe('weather-alert.rules', () => {
   describe('detectWeatherRisk', () => {
     it('ne signale rien par beau temps', () => {
       expect(detectWeatherRisk(buildDay({}))).toBeNull();
+    });
+
+    describe('weather-sensitive activities', () => {
+      it('recognizes VRD and explicitly outdoor activity names', () => {
+        expect(
+          isWeatherSensitiveTask({
+            type: TaskType.VRD,
+            name: 'Réseaux enterrés',
+            description: '',
+          }),
+        ).toBe(true);
+        expect(
+          isWeatherSensitiveTask({
+            type: TaskType.GROS_OEUVRE,
+            name: 'Terrassement',
+            description: '',
+          }),
+        ).toBe(true);
+      });
+
+      it('does not infer weather sensitivity from a broad type or indoor task name', () => {
+        const task = {
+          type: TaskType.GROS_OEUVRE,
+          name: 'Coulage dalle',
+          description: '',
+        };
+
+        expect(isWeatherSensitiveTask(task)).toBe(false);
+        expect(
+          detectRelevantWeatherRisk(
+            buildDay({ weatherCode: 95, weatherDescription: 'Orage' }),
+            task,
+          ),
+        ).toBeNull();
+      });
+    });
+
+    describe('weather alternative dates', () => {
+      const task = {
+        type: TaskType.VRD,
+        name: 'Terrassement',
+        description: '',
+      };
+
+      it('selects the nearest later usable forecast day without a relevant risk', () => {
+        expect(
+          selectWeatherAlternativeDate(
+            '2026-11-03',
+            [
+              buildDay({ date: '2026-11-06' }),
+              buildDay({ date: '2026-11-04', precipitation: 25 }),
+              buildDay({ date: '2026-11-05' }),
+            ],
+            task,
+          )?.date,
+        ).toBe('2026-11-05');
+      });
+
+      it('does not recommend a date if all later available days have a risk', () => {
+        expect(
+          selectWeatherAlternativeDate(
+            '2026-11-03',
+            [
+              buildDay({ date: '2026-11-04', windSpeedMax: 55 }),
+              buildDay({ date: '2026-11-05', weatherCode: 95 }),
+            ],
+            task,
+          ),
+        ).toBeNull();
+      });
+
+      it('rejects incomplete or malformed forecast days', () => {
+        const incomplete = buildDay({
+          date: '2026-11-04',
+          windSpeedMax: Number.NaN,
+        });
+
+        expect(isUsableForecastDay(incomplete)).toBe(false);
+        expect(
+          selectWeatherAlternativeDate(
+            '2026-11-03',
+            [incomplete, buildDay({ date: 'not-a-date' })],
+            task,
+          ),
+        ).toBeNull();
+      });
     });
 
     it('signale un orage en CRITICAL', () => {

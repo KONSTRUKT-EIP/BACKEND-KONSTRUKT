@@ -33,6 +33,8 @@ interface AlertWithTask {
   id: string;
   type: AlertType;
   message: string;
+  suggestedDate?: Date | null;
+  weatherReasons?: string[];
   task?: {
     name?: string;
     siteZone?: {
@@ -40,6 +42,9 @@ interface AlertWithTask {
     } | null;
   };
 }
+
+const WEATHER_SUGGESTION_NOTICE =
+  'Suggestion météo uniquement : la disponibilité et la possibilité de déplacer la tâche ne sont pas vérifiées.';
 
 interface TaskUpdateData {
   siteZoneId?: string;
@@ -119,7 +124,7 @@ export class PlanningService {
       badge = 'À décaler';
     }
 
-    return {
+    const action: PlanningActionResponseDto = {
       id: alert.id,
       icon,
       iconBg,
@@ -128,6 +133,14 @@ export class PlanningService {
       sublabelIcon: '📍',
       badge,
     };
+
+    if (alert.suggestedDate) {
+      action.suggestedDate = alert.suggestedDate.toISOString().slice(0, 10);
+      action.weatherReasons = alert.weatherReasons ?? [];
+      action.suggestionNotice = WEATHER_SUGGESTION_NOTICE;
+    }
+
+    return action;
   }
 
   async findAll(
@@ -222,6 +235,8 @@ export class PlanningService {
             type: true,
             severity: true,
             message: true,
+            suggestedDate: true,
+            weatherReasons: true,
             isRead: true,
             createdAt: true,
           },
@@ -428,6 +443,23 @@ export class PlanningService {
         },
       },
     });
+
+    if (
+      [
+        'siteZoneId',
+        'name',
+        'description',
+        'type',
+        'plannedEnd',
+        'status',
+      ].some((field) => field in updateData)
+    ) {
+      await this.prisma.taskAlert.updateMany({
+        where: { taskId: id, suggestedDate: { not: null } },
+        data: { suggestedDate: null, weatherReasons: [] },
+      });
+    }
+
     return task;
   }
 
