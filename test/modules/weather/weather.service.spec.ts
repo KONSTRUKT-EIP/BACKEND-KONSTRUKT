@@ -137,6 +137,16 @@ describe('WeatherService', () => {
       expect(result.longitude).toBe(2.3522);
       expect(result.current.temperature).toBe(15.5);
       expect(result.daily).toHaveLength(2);
+      expect(mockHttpService.get).toHaveBeenCalledWith(
+        expect.stringContaining('/forecast'),
+        expect.objectContaining({
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          params: expect.objectContaining({
+            timezone: 'auto',
+            forecast_days: 7,
+          }),
+        }),
+      );
     });
 
     it('devrait formater correctement les données météo', async () => {

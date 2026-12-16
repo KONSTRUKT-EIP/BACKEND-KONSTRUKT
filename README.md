@@ -30,6 +30,11 @@ npm run db:generate
 npm run db:push
 ```
 
+À l'exécution, Prisma limite par défaut son pool à 3 connexions par instance
+pour éviter de saturer le pooler Supabase. Un paramètre `connection_limit`
+déjà présent dans `DATABASE_URL` reste prioritaire ; avec plusieurs instances,
+veillez à ce que leur limite cumulée reste compatible avec celle de Supabase.
+
 5. Remplir la base avec les données démo :
 ```bash
 npm run db:seed

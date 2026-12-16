@@ -48,6 +48,7 @@ interface FakeAlert {
   type: AlertType;
   severity: AlertSeverity;
   message: string;
+  weatherDate: Date;
   isRead: boolean;
   createdAt: Date;
 }
@@ -116,7 +117,7 @@ const BOGOR_FORECAST: WeatherApiResponse = {
 };
 
 function octoberDay(date: number): Date {
-  return new Date(2026, 9, date, 16, 0);
+  return new Date(Date.UTC(2026, 9, date, 9, 0));
 }
 
 function buildDb(): FakeDb {
@@ -162,6 +163,14 @@ function buildDb(): FakeDb {
         name: 'Terrassement',
         plannedEnd: octoberDay(30),
         status: TaskStatus.TERMINEE,
+        time: null,
+      },
+      {
+        id: 'task-cancelled',
+        siteZoneId: 'zone-a',
+        name: 'Fondations annulées',
+        plannedEnd: octoberDay(30),
+        status: TaskStatus.ANNULEE,
         time: null,
       },
       {
@@ -276,8 +285,23 @@ function buildFakePrisma(db: FakeDb) {
             }),
         ),
       ),
-      create: jest.fn((args: { data: Partial<FakeAlert> }) =>
-        Promise.resolve(createAlert(db, args.data)),
+      createMany: jest.fn(
+        (args: { data: Partial<FakeAlert>[]; skipDuplicates: boolean }) => {
+          let count = 0;
+          for (const data of args.data) {
+            const duplicate = db.alerts.some(
+              (alert) =>
+                alert.taskId === data.taskId &&
+                alert.weatherDate.getTime() === data.weatherDate?.getTime(),
+            );
+            if (args.skipDuplicates && duplicate) {
+              continue;
+            }
+            createAlert(db, data);
+            count += 1;
+          }
+          return Promise.resolve({ count });
+        },
       ),
     },
   };
@@ -360,6 +384,16 @@ describe('Alertes météo de bout en bout (chantier à Bogor)', () => {
     const createdAgain = await alertService.checkWeatherAlerts();
 
     expect(createdAgain).toBe(0);
+    expect(db.alerts).toHaveLength(1);
+  });
+
+  it('ne crée pas de doublon lorsque deux vérifications se chevauchent', async () => {
+    const results = await Promise.all([
+      alertService.checkWeatherAlerts(),
+      alertService.checkWeatherAlerts(),
+    ]);
+
+    expect(results.reduce((total, count) => total + count, 0)).toBe(1);
     expect(db.alerts).toHaveLength(1);
   });
 
