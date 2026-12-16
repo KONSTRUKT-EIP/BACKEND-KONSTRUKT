@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus, Logger } from '@nestjs/common';
 import {
   AlertSeverity,
   AlertType,
@@ -48,11 +48,16 @@ describe('WeatherAlertService', () => {
   const mockPrisma = {
     site: { findMany: jest.fn() },
     task: { findMany: jest.fn() },
-    taskAlert: { findFirst: jest.fn(), create: jest.fn() },
+    taskAlert: { createMany: jest.fn() },
   };
   const mockWeatherService = { getWeatherByCity: jest.fn() };
 
   beforeEach(async () => {
+    mockPrisma.taskAlert.createMany.mockImplementation(
+      ({ data }: { data: unknown[] }) =>
+        Promise.resolve({ count: data.length }),
+    );
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WeatherAlertService,
@@ -65,6 +70,7 @@ describe('WeatherAlertService', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
   });
 
@@ -77,7 +83,6 @@ describe('WeatherAlertService', () => {
         ]),
       );
       mockPrisma.task.findMany.mockResolvedValue([{ id: 't1' }, { id: 't2' }]);
-      mockPrisma.taskAlert.findFirst.mockResolvedValue(null);
 
       const created = await service.checkSite('site-1', 'Paris');
 
@@ -94,19 +99,30 @@ describe('WeatherAlertService', () => {
             ],
           },
           plannedEnd: {
-            gte: new Date(2026, 10, 3),
-            lt: new Date(2026, 10, 4),
+            gte: new Date('2026-11-02T23:00:00.000Z'),
+            lt: new Date('2026-11-03T23:00:00.000Z'),
           },
         },
         select: { id: true },
       });
-      expect(mockPrisma.taskAlert.create).toHaveBeenCalledWith({
-        data: {
-          taskId: 't1',
-          type: AlertType.AUTRE,
-          severity: AlertSeverity.HIGH,
-          message: 'Alerte météo le 03/11/2026 : vent fort (55 km/h)',
-        },
+      expect(mockPrisma.taskAlert.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            taskId: 't1',
+            type: AlertType.AUTRE,
+            severity: AlertSeverity.HIGH,
+            message: 'Alerte météo le 03/11/2026 : vent fort (55 km/h)',
+            weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+          },
+          {
+            taskId: 't2',
+            type: AlertType.AUTRE,
+            severity: AlertSeverity.HIGH,
+            message: 'Alerte météo le 03/11/2026 : vent fort (55 km/h)',
+            weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+          },
+        ],
+        skipDuplicates: true,
       });
     });
 
@@ -115,22 +131,29 @@ describe('WeatherAlertService', () => {
         buildForecast([buildDay({ windSpeedMax: 55 })]),
       );
       mockPrisma.task.findMany.mockResolvedValue([{ id: 't1' }]);
-      mockPrisma.taskAlert.findFirst.mockResolvedValue({ id: 'alert-1' });
+      mockPrisma.taskAlert.createMany.mockResolvedValue({ count: 0 });
 
       const created = await service.checkSite('site-1', 'Paris');
 
       expect(created).toBe(0);
-      expect(mockPrisma.taskAlert.create).not.toHaveBeenCalled();
+      expect(mockPrisma.taskAlert.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skipDuplicates: true }),
+      );
     });
 
-    it('ignore un site dont la météo est indisponible', async () => {
-      mockWeatherService.getWeatherByCity.mockRejectedValue(
-        new HttpException('Ville non trouvée', HttpStatus.NOT_FOUND),
+    it('journalise et propage une indisponibilité météo sans fausse réussite', async () => {
+      const error = new HttpException('Ville non trouvée', HttpStatus.NOT_FOUND);
+      mockWeatherService.getWeatherByCity.mockRejectedValue(error);
+      const logError = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(service.checkSite('site-1', 'Atlantide')).rejects.toBe(error);
+
+      expect(logError).toHaveBeenCalledWith(
+        expect.stringContaining('Échec de récupération météo pour le site site-1'),
+        expect.stringContaining('HttpException: Ville non trouvée'),
       );
-
-      const created = await service.checkSite('site-1', 'Atlantide');
-
-      expect(created).toBe(0);
       expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
     });
   });

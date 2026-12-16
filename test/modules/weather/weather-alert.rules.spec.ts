@@ -81,6 +81,31 @@ describe('weather-alert.rules', () => {
         'fortes pluies (30 mm)',
       ]);
     });
+
+    it('applique les seuils inclusifs sans alerter juste en dessous', () => {
+      expect(detectWeatherRisk(buildDay({ windSpeedMax: 49.99 }))).toBeNull();
+      expect(
+        detectWeatherRisk(buildDay({ windSpeedMax: 50 }))?.severity,
+      ).toBe(AlertSeverity.HIGH);
+      expect(
+        detectWeatherRisk(buildDay({ windSpeedMax: 69.99 }))?.severity,
+      ).toBe(AlertSeverity.HIGH);
+      expect(
+        detectWeatherRisk(buildDay({ windSpeedMax: 70 }))?.severity,
+      ).toBe(AlertSeverity.CRITICAL);
+      expect(detectWeatherRisk(buildDay({ precipitation: 19.99 }))).toBeNull();
+      expect(
+        detectWeatherRisk(buildDay({ precipitation: 20 }))?.severity,
+      ).toBe(AlertSeverity.HIGH);
+      expect(detectWeatherRisk(buildDay({ temperatureMin: -4.99 }))).toBeNull();
+      expect(
+        detectWeatherRisk(buildDay({ temperatureMin: -5 }))?.severity,
+      ).toBe(AlertSeverity.HIGH);
+      expect(detectWeatherRisk(buildDay({ temperatureMax: 34.99 }))).toBeNull();
+      expect(
+        detectWeatherRisk(buildDay({ temperatureMax: 35 }))?.severity,
+      ).toBe(AlertSeverity.HIGH);
+    });
   });
 
   describe('buildWeatherAlertMessage', () => {
@@ -98,10 +123,24 @@ describe('weather-alert.rules', () => {
 
   describe('getDayRange', () => {
     it('couvre une journée locale complète', () => {
-      const range = getDayRange('2026-11-03');
+      const range = getDayRange('2026-11-03', 'Europe/Paris');
 
-      expect(range.gte).toEqual(new Date(2026, 10, 3));
-      expect(range.lt).toEqual(new Date(2026, 10, 4));
+      expect(range.gte).toEqual(new Date('2026-11-02T23:00:00.000Z'));
+      expect(range.lt).toEqual(new Date('2026-11-03T23:00:00.000Z'));
+    });
+
+    it('convertit la journée locale sans dépendre du fuseau du serveur', () => {
+      const range = getDayRange('2026-10-30', 'Asia/Jakarta');
+
+      expect(range.gte).toEqual(new Date('2026-10-29T17:00:00.000Z'));
+      expect(range.lt).toEqual(new Date('2026-10-30T17:00:00.000Z'));
+    });
+
+    it('respecte les journées de 23 heures au passage à l’heure d’été', () => {
+      const range = getDayRange('2026-03-08', 'America/Los_Angeles');
+
+      expect(range.gte).toEqual(new Date('2026-03-08T08:00:00.000Z'));
+      expect(range.lt).toEqual(new Date('2026-03-09T07:00:00.000Z'));
     });
   });
 });
