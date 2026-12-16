@@ -356,14 +356,16 @@ model TaskProgress {
 }
 
 model TaskAlert {
-	id        String        @id @default(uuid()) @db.Uuid
-	taskId    String        @db.Uuid
-	type      AlertType
-	severity  AlertSeverity
-	message   String
-	weatherDate DateTime? @db.Date
-	isRead    Boolean       @default(false)
-	createdAt DateTime      @default(now())
+	id            String        @id @default(uuid()) @db.Uuid
+	taskId        String        @db.Uuid
+	type          AlertType
+	severity      AlertSeverity
+	message       String
+	weatherDate   DateTime?     @db.Date
+	suggestedDate DateTime?     @db.Date
+	weatherReasons String[]     @default([])
+	isRead        Boolean       @default(false)
+	createdAt     DateTime      @default(now())
 
 	task Task @relation(fields: [taskId], references: [id])
 

@@ -6,6 +6,7 @@ import {
   AlertType,
   SiteStatus,
   TaskStatus,
+  TaskType,
 } from '@prisma/client';
 import { PrismaService } from '../../../src/lib/prisma/prisma.service';
 // prettier-ignore
@@ -37,6 +38,8 @@ interface FakeTask {
   id: string;
   siteZoneId: string;
   name: string;
+  description: string;
+  type: TaskType;
   plannedEnd: Date;
   status: TaskStatus;
   time: string | null;
@@ -49,6 +52,8 @@ interface FakeAlert {
   severity: AlertSeverity;
   message: string;
   weatherDate: Date;
+  suggestedDate: Date | null;
+  weatherReasons: string[];
   isRead: boolean;
   createdAt: Date;
 }
@@ -75,6 +80,7 @@ interface AlertWhere {
   taskId?: string;
   type?: AlertType;
   message?: string;
+  suggestedDate?: { not: null };
   severity?: { in: AlertSeverity[] };
   task?: TaskWhere;
 }
@@ -144,7 +150,9 @@ function buildDb(): FakeDb {
       {
         id: 'task-storm',
         siteZoneId: 'zone-a',
-        name: 'Coulage dalle',
+        name: 'Terrassement',
+        description: '',
+        type: TaskType.VRD,
         plannedEnd: octoberDay(30),
         status: TaskStatus.EN_COURS,
         time: '08:00',
@@ -153,6 +161,8 @@ function buildDb(): FakeDb {
         id: 'task-calm',
         siteZoneId: 'zone-a',
         name: 'Pose fenêtres',
+        description: '',
+        type: TaskType.MENUISERIE,
         plannedEnd: octoberDay(31),
         status: TaskStatus.EN_ATTENTE,
         time: null,
@@ -161,6 +171,8 @@ function buildDb(): FakeDb {
         id: 'task-done',
         siteZoneId: 'zone-a',
         name: 'Terrassement',
+        description: '',
+        type: TaskType.VRD,
         plannedEnd: octoberDay(30),
         status: TaskStatus.TERMINEE,
         time: null,
@@ -169,6 +181,8 @@ function buildDb(): FakeDb {
         id: 'task-cancelled',
         siteZoneId: 'zone-a',
         name: 'Fondations annulées',
+        description: '',
+        type: TaskType.GROS_OEUVRE,
         plannedEnd: octoberDay(30),
         status: TaskStatus.ANNULEE,
         time: null,
@@ -177,6 +191,8 @@ function buildDb(): FakeDb {
         id: 'task-closed-site',
         siteZoneId: 'zone-old',
         name: 'Démolition',
+        description: '',
+        type: TaskType.GROS_OEUVRE,
         plannedEnd: octoberDay(30),
         status: TaskStatus.EN_COURS,
         time: null,
@@ -222,7 +238,12 @@ function findTasks(db: FakeDb, args: FindManyArgs<TaskWhere>) {
   const tasks = db.tasks.filter((task) => matchesTask(db, task, args.where));
   return args.include
     ? tasks.map((task) => withRelations(db, task))
-    : tasks.map((task) => ({ id: task.id }));
+    : tasks.map(({ id, type, name, description }) => ({
+        id,
+        type,
+        name,
+        description,
+      }));
 }
 
 function matchesAlert(db: FakeDb, alert: FakeAlert, where: AlertWhere) {
@@ -231,6 +252,7 @@ function matchesAlert(db: FakeDb, alert: FakeAlert, where: AlertWhere) {
   return (
     task !== undefined &&
     (!where.taskId || alert.taskId === where.taskId) &&
+    (!where.suggestedDate || alert.suggestedDate !== null) &&
     (!where.type || alert.type === where.type) &&
     (!where.message || alert.message === where.message) &&
     (!where.severity || where.severity.in.includes(alert.severity)) &&
@@ -303,6 +325,23 @@ function buildFakePrisma(db: FakeDb) {
           return Promise.resolve({ count });
         },
       ),
+      updateMany: jest.fn(
+        (args: {
+          where: { taskId?: string; weatherDate?: Date; id?: { in: string[] } };
+          data: Partial<FakeAlert>;
+        }) => {
+          const matches = db.alerts.filter(
+            (alert) =>
+              (!args.where.taskId || alert.taskId === args.where.taskId) &&
+              (!args.where.weatherDate ||
+                alert.weatherDate.getTime() ===
+                  args.where.weatherDate.getTime()) &&
+              (!args.where.id || args.where.id.in.includes(alert.id)),
+          );
+          matches.forEach((alert) => Object.assign(alert, args.data));
+          return Promise.resolve({ count: matches.length });
+        },
+      ),
     },
   };
 }
@@ -350,6 +389,8 @@ describe('Alertes météo de bout en bout (chantier à Bogor)', () => {
         type: AlertType.AUTRE,
         severity: AlertSeverity.CRITICAL,
         message: 'Alerte météo le 30/10/2026 : orage',
+        suggestedDate: new Date('2026-10-31T00:00:00.000Z'),
+        weatherReasons: ['orage'],
         isRead: false,
       }),
     ]);
@@ -373,10 +414,15 @@ describe('Alertes météo de bout en bout (chantier à Bogor)', () => {
       expect.objectContaining({
         icon: '🌧️',
         badge: 'À décaler',
-        label: 'Coulage dalle',
+        label: 'Terrassement',
         sublabel: 'Bâtiment A',
+        suggestedDate: '2026-10-31',
+        weatherReasons: ['orage'],
       }),
     ]);
+    expect(week.actions[0].suggestionNotice).toContain(
+      'Suggestion météo uniquement',
+    );
   });
 
   it('ne duplique pas l’alerte au passage suivant', async () => {

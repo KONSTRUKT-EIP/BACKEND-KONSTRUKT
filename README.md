@@ -42,6 +42,11 @@ npm run db:seed
 
 Le backend n'utilise plus de migrations Prisma dans ce workflow. Le schéma est synchronisé directement avec Supabase via `db push`, puis la base est peuplée avec le seed demo.
 
+Les suggestions de report météo sont enregistrées sur l'alerte de tâche avec
+une date et des motifs typés. Après une évolution du schéma Prisma, régénérer le
+client puis synchroniser la base avec `npm run db:push` après vérification du
+plan proposé par Prisma.
+
 > **Base existante créée avant les rôles OWNER / ADMIN_ORGANIZATION** : lancer
 > `npm run db:roles` **avant** `npm run db:push`. Le script renomme le rôle
 > `admin` en `owner` et ajoute `admin_organization`. Voir
