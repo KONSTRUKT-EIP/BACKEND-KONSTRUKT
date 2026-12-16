@@ -1,10 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import {
-  AlertType,
-  SiteStatus,
-  TaskStatus,
-} from '@prisma/client';
+import { AlertType, SiteStatus, TaskStatus } from '@prisma/client';
 import { PrismaService } from '../../lib/prisma/prisma.service';
 import { WeatherForecastDto } from './dto';
 import {

@@ -84,19 +84,19 @@ describe('weather-alert.rules', () => {
 
     it('applique les seuils inclusifs sans alerter juste en dessous', () => {
       expect(detectWeatherRisk(buildDay({ windSpeedMax: 49.99 }))).toBeNull();
-      expect(
-        detectWeatherRisk(buildDay({ windSpeedMax: 50 }))?.severity,
-      ).toBe(AlertSeverity.HIGH);
+      expect(detectWeatherRisk(buildDay({ windSpeedMax: 50 }))?.severity).toBe(
+        AlertSeverity.HIGH,
+      );
       expect(
         detectWeatherRisk(buildDay({ windSpeedMax: 69.99 }))?.severity,
       ).toBe(AlertSeverity.HIGH);
-      expect(
-        detectWeatherRisk(buildDay({ windSpeedMax: 70 }))?.severity,
-      ).toBe(AlertSeverity.CRITICAL);
+      expect(detectWeatherRisk(buildDay({ windSpeedMax: 70 }))?.severity).toBe(
+        AlertSeverity.CRITICAL,
+      );
       expect(detectWeatherRisk(buildDay({ precipitation: 19.99 }))).toBeNull();
-      expect(
-        detectWeatherRisk(buildDay({ precipitation: 20 }))?.severity,
-      ).toBe(AlertSeverity.HIGH);
+      expect(detectWeatherRisk(buildDay({ precipitation: 20 }))?.severity).toBe(
+        AlertSeverity.HIGH,
+      );
       expect(detectWeatherRisk(buildDay({ temperatureMin: -4.99 }))).toBeNull();
       expect(
         detectWeatherRisk(buildDay({ temperatureMin: -5 }))?.severity,

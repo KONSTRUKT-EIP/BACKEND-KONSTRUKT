@@ -142,16 +142,23 @@ describe('WeatherAlertService', () => {
     });
 
     it('journalise et propage une indisponibilité météo sans fausse réussite', async () => {
-      const error = new HttpException('Ville non trouvée', HttpStatus.NOT_FOUND);
+      const error = new HttpException(
+        'Ville non trouvée',
+        HttpStatus.NOT_FOUND,
+      );
       mockWeatherService.getWeatherByCity.mockRejectedValue(error);
       const logError = jest
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
 
-      await expect(service.checkSite('site-1', 'Atlantide')).rejects.toBe(error);
+      await expect(service.checkSite('site-1', 'Atlantide')).rejects.toBe(
+        error,
+      );
 
       expect(logError).toHaveBeenCalledWith(
-        expect.stringContaining('Échec de récupération météo pour le site site-1'),
+        expect.stringContaining(
+          'Échec de récupération météo pour le site site-1',
+        ),
         expect.stringContaining('HttpException: Ville non trouvée'),
       );
       expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
