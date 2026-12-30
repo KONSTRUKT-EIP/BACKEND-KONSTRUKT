@@ -33,20 +33,22 @@ export class SiteManagementService {
   }
 
   async findOne(siteId: string, organizationId: string | null | undefined) {
-    if (!organizationId) {
-      throw new NotFoundException(`Site ${siteId} introuvable`);
-    }
+    const orgId = this.requireOrganizationId(
+      organizationId,
+      new NotFoundException(`Site ${siteId} introuvable`),
+    );
 
-    const site = await this.sites.findById(organizationId, siteId);
+    const site = await this.sites.findById(orgId, siteId);
     if (!site) throw new NotFoundException(`Site ${siteId} introuvable`);
     return site;
   }
 
   async create(data: SiteWriteData, organizationId: string | null | undefined) {
-    if (!organizationId) {
-      throw new ForbiddenException('Organization context is required');
-    }
-    return this.sites.create(organizationId, data);
+    const orgId = this.requireOrganizationId(
+      organizationId,
+      new ForbiddenException('Organization context is required'),
+    );
+    return this.sites.create(orgId, data);
   }
 
   async update(
@@ -54,26 +56,32 @@ export class SiteManagementService {
     data: SiteUpdateData,
     organizationId: string | null | undefined,
   ) {
-    if (!organizationId) {
-      throw new NotFoundException(`Site ${siteId} introuvable`);
-    }
+    const orgId = this.requireOrganizationId(
+      organizationId,
+      new NotFoundException(`Site ${siteId} introuvable`),
+    );
 
-    const site = await this.sites.update(organizationId, siteId, data);
+    const site = await this.sites.update(orgId, siteId, data);
     if (!site) throw new NotFoundException(`Site ${siteId} introuvable`);
     return site;
   }
 
   async archive(siteId: string, organizationId: string | null | undefined) {
-    if (!organizationId) {
-      throw new NotFoundException(`Site ${siteId} introuvable`);
-    }
-
-    const archived = await this.sites.archive(
+    const orgId = this.requireOrganizationId(
       organizationId,
-      siteId,
-      new Date(),
+      new NotFoundException(`Site ${siteId} introuvable`),
     );
+
+    const archived = await this.sites.archive(orgId, siteId, new Date());
     if (!archived) throw new NotFoundException(`Site ${siteId} introuvable`);
     return { message: 'Site archivé' };
+  }
+
+  private requireOrganizationId(
+    organizationId: string | null | undefined,
+    error: Error,
+  ): string {
+    if (!organizationId) throw error;
+    return organizationId;
   }
 }

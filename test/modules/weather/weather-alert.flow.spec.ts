@@ -25,6 +25,7 @@ interface FakeSite {
   organizationId: string;
   city: string;
   status: SiteStatus;
+  archivedAt: Date | null;
 }
 
 interface FakeZone {
@@ -127,17 +128,31 @@ function buildDb(): FakeDb {
         organizationId: 'org-1',
         city: 'Bogor',
         status: SiteStatus.EN_COURS,
+        archivedAt: null,
       },
       {
         id: 'site-closed',
         organizationId: 'org-1',
         city: 'Bogor',
         status: SiteStatus.TERMINE,
+        archivedAt: null,
+      },
+      {
+        id: 'site-archived',
+        organizationId: 'org-1',
+        city: 'Bogor',
+        status: SiteStatus.EN_COURS,
+        archivedAt: new Date('2026-10-01'),
       },
     ],
     zones: [
       { id: 'zone-a', siteId: 'site-bogor', name: 'Bâtiment A' },
       { id: 'zone-old', siteId: 'site-closed', name: 'Ancien bâtiment' },
+      {
+        id: 'zone-archived',
+        siteId: 'site-archived',
+        name: 'Chantier archivé',
+      },
     ],
     tasks: [
       {
@@ -168,6 +183,14 @@ function buildDb(): FakeDb {
         id: 'task-closed-site',
         siteZoneId: 'zone-old',
         name: 'Démolition',
+        plannedEnd: octoberDay(30),
+        status: TaskStatus.EN_COURS,
+        time: null,
+      },
+      {
+        id: 'task-archived-site',
+        siteZoneId: 'zone-archived',
+        name: 'Tâche du chantier archivé',
         plannedEnd: octoberDay(30),
         status: TaskStatus.EN_COURS,
         time: null,
@@ -244,10 +267,17 @@ function buildFakePrisma(db: FakeDb) {
   return {
     site: {
       findMany: jest.fn(
-        (args: FindManyArgs<{ status: { in: SiteStatus[] } }>) =>
+        (
+          args: FindManyArgs<{
+            status: { in: SiteStatus[] };
+            archivedAt: null;
+          }>,
+        ) =>
           Promise.resolve(
-            db.sites.filter((site) =>
-              args.where.status.in.includes(site.status),
+            db.sites.filter(
+              (site) =>
+                args.where.status.in.includes(site.status) &&
+                site.archivedAt === args.where.archivedAt,
             ),
           ),
       ),
