@@ -81,6 +81,7 @@ describe('PlanningService', () => {
       findFirst: jest.Mock<any, any>;
       create: jest.Mock<any, any>;
       update: jest.Mock<any, any>;
+      updateMany: jest.Mock<any, any>;
     };
   };
 
@@ -109,6 +110,7 @@ describe('PlanningService', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
     };
 
@@ -295,6 +297,7 @@ describe('PlanningService', () => {
     it('should update a task', async () => {
       prisma.task.findFirst.mockResolvedValue(mockTask);
       prisma.task.update.mockResolvedValue({ ...mockTask, ...updateDto });
+      prisma.taskAlert.updateMany.mockResolvedValue({ count: 1 });
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const result = await service.update(
@@ -311,6 +314,10 @@ describe('PlanningService', () => {
           data: expect.objectContaining(updateDto),
         }),
       );
+      expect(prisma.taskAlert.updateMany).toHaveBeenCalledWith({
+        where: { taskId: 'task-uuid-1', suggestedDate: { not: null } },
+        data: { suggestedDate: null, weatherReasons: [] },
+      });
     });
 
     it('should throw NotFoundException when task does not exist', async () => {
@@ -375,6 +382,22 @@ describe('PlanningService', () => {
           }),
         }),
       );
+    });
+
+    it('exposes a typed weather suggestion and its availability disclaimer', async () => {
+      prisma.taskAlert.findMany.mockResolvedValue([
+        {
+          ...mockAlert,
+          suggestedDate: new Date('2026-03-16T00:00:00.000Z'),
+          weatherReasons: ['vent fort (55 km/h)'],
+        },
+      ]);
+
+      const [action] = await service.findActions(organizationId);
+
+      expect(action.suggestedDate).toBe('2026-03-16');
+      expect(action.weatherReasons).toEqual(['vent fort (55 km/h)']);
+      expect(action.suggestionNotice).toContain('Suggestion météo uniquement');
     });
   });
 

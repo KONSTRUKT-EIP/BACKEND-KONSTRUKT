@@ -5,6 +5,7 @@ import {
   AlertType,
   SiteStatus,
   TaskStatus,
+  TaskType,
 } from '@prisma/client';
 import { PrismaService } from '../../../src/lib/prisma/prisma.service';
 // prettier-ignore
@@ -48,7 +49,11 @@ describe('WeatherAlertService', () => {
   const mockPrisma = {
     site: { findMany: jest.fn() },
     task: { findMany: jest.fn() },
-    taskAlert: { createMany: jest.fn() },
+    taskAlert: {
+      createMany: jest.fn(),
+      updateMany: jest.fn(),
+      findMany: jest.fn(),
+    },
   };
   const mockWeatherService = { getWeatherByCity: jest.fn() };
 
@@ -57,6 +62,8 @@ describe('WeatherAlertService', () => {
       ({ data }: { data: unknown[] }) =>
         Promise.resolve({ count: data.length }),
     );
+    mockPrisma.taskAlert.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.taskAlert.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -82,7 +89,20 @@ describe('WeatherAlertService', () => {
           buildDay({ date: '2026-11-03', windSpeedMax: 55 }),
         ]),
       );
-      mockPrisma.task.findMany.mockResolvedValue([{ id: 't1' }, { id: 't2' }]);
+      mockPrisma.task.findMany.mockResolvedValue([
+        {
+          id: 't1',
+          type: TaskType.VRD,
+          name: 'Terrassement',
+          description: '',
+        },
+        {
+          id: 't2',
+          type: TaskType.VRD,
+          name: 'Terrassement',
+          description: '',
+        },
+      ]);
 
       const created = await service.checkSite('site-1', 'Paris');
 
@@ -103,7 +123,7 @@ describe('WeatherAlertService', () => {
             lt: new Date('2026-11-03T23:00:00.000Z'),
           },
         },
-        select: { id: true },
+        select: { id: true, type: true, name: true, description: true },
       });
       expect(mockPrisma.taskAlert.createMany).toHaveBeenCalledWith({
         data: [
@@ -113,6 +133,8 @@ describe('WeatherAlertService', () => {
             severity: AlertSeverity.HIGH,
             message: 'Alerte météo le 03/11/2026 : vent fort (55 km/h)',
             weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+            suggestedDate: null,
+            weatherReasons: ['vent fort (55 km/h)'],
           },
           {
             taskId: 't2',
@@ -120,6 +142,8 @@ describe('WeatherAlertService', () => {
             severity: AlertSeverity.HIGH,
             message: 'Alerte météo le 03/11/2026 : vent fort (55 km/h)',
             weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+            suggestedDate: null,
+            weatherReasons: ['vent fort (55 km/h)'],
           },
         ],
         skipDuplicates: true,
@@ -130,7 +154,14 @@ describe('WeatherAlertService', () => {
       mockWeatherService.getWeatherByCity.mockResolvedValue(
         buildForecast([buildDay({ windSpeedMax: 55 })]),
       );
-      mockPrisma.task.findMany.mockResolvedValue([{ id: 't1' }]);
+      mockPrisma.task.findMany.mockResolvedValue([
+        {
+          id: 't1',
+          type: TaskType.VRD,
+          name: 'Terrassement',
+          description: '',
+        },
+      ]);
       mockPrisma.taskAlert.createMany.mockResolvedValue({ count: 0 });
 
       const created = await service.checkSite('site-1', 'Paris');
@@ -140,6 +171,191 @@ describe('WeatherAlertService', () => {
         expect.objectContaining({ skipDuplicates: true }),
       );
     });
+
+    it('suggère la date claire la plus proche uniquement aux activités reconnues', async () => {
+      const task = {
+        id: 't-sensitive',
+        type: TaskType.VRD,
+        name: 'Terrassement',
+        description: '',
+      };
+      mockWeatherService.getWeatherByCity.mockResolvedValue(
+        buildForecast([
+          buildDay({ date: '2026-11-03', windSpeedMax: 55 }),
+          buildDay({ date: '2026-11-04', precipitation: 25 }),
+          buildDay({ date: '2026-11-05' }),
+          buildDay({ date: '2026-11-06' }),
+        ]),
+      );
+      mockPrisma.task.findMany.mockResolvedValue([task]);
+
+      await service.checkSite('site-1', 'Paris');
+
+      expect(mockPrisma.taskAlert.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [
+            expect.objectContaining({
+              taskId: task.id,
+              suggestedDate: new Date('2026-11-05T00:00:00.000Z'),
+              weatherReasons: ['vent fort (55 km/h)'],
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('conserve l’alerte météo générale sans suggestion pour une activité non reconnue', async () => {
+      mockWeatherService.getWeatherByCity.mockResolvedValue(
+        buildForecast([
+          buildDay({ date: '2026-11-03', windSpeedMax: 55 }),
+          buildDay({ date: '2026-11-04' }),
+        ]),
+      );
+      mockPrisma.task.findMany.mockResolvedValue([
+        {
+          id: 't-indoor',
+          type: TaskType.GROS_OEUVRE,
+          name: 'Coulage dalle',
+          description: '',
+        },
+      ]);
+
+      await service.checkSite('site-1', 'Paris');
+
+      expect(mockPrisma.taskAlert.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [
+            expect.objectContaining({
+              taskId: 't-indoor',
+              suggestedDate: null,
+              weatherReasons: [],
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('ne propose aucune date si les jours alternatifs couverts sont tous à risque', async () => {
+      mockWeatherService.getWeatherByCity.mockResolvedValue(
+        buildForecast([
+          buildDay({ date: '2026-11-03', windSpeedMax: 55 }),
+          buildDay({ date: '2026-11-04', precipitation: 25 }),
+          buildDay({ date: '2026-11-05', weatherCode: 95 }),
+        ]),
+      );
+      mockPrisma.task.findMany.mockResolvedValue([
+        {
+          id: 't-vrd',
+          type: TaskType.VRD,
+          name: 'Terrassement',
+          description: '',
+        },
+      ]);
+
+      await service.checkSite('site-1', 'Paris');
+
+      expect(mockPrisma.taskAlert.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [expect.objectContaining({ suggestedDate: null })],
+        }),
+      );
+    });
+
+    it('n’invente pas de suggestion si le jour planifié est absent de la prévision', async () => {
+      mockWeatherService.getWeatherByCity.mockResolvedValue(
+        buildForecast([
+          buildDay({ date: '2026-11-02' }),
+          buildDay({ date: '2026-11-04' }),
+        ]),
+      );
+
+      await service.checkSite('site-1', 'Paris');
+
+      expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
+      expect(mockPrisma.taskAlert.createMany).not.toHaveBeenCalled();
+    });
+
+    it('met à jour une suggestion existante et nettoie celles des tâches déplacées ou fermées', async () => {
+      const staleAlert = {
+        id: 'old-alert',
+        taskId: 't-moved',
+        weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+        suggestedDate: new Date('2026-11-04T00:00:00.000Z'),
+      };
+      mockWeatherService.getWeatherByCity.mockResolvedValue(
+        buildForecast([
+          buildDay({ date: '2026-11-03', windSpeedMax: 55 }),
+          buildDay({ date: '2026-11-04', windSpeedMax: 55 }),
+          buildDay({ date: '2026-11-05' }),
+        ]),
+      );
+      mockPrisma.task.findMany.mockResolvedValue([
+        {
+          id: 't-open',
+          type: TaskType.VRD,
+          name: 'Terrassement',
+          description: '',
+        },
+      ]);
+      mockPrisma.taskAlert.findMany.mockResolvedValue([staleAlert]);
+
+      await service.checkSite('site-1', 'Paris');
+
+      expect(mockPrisma.taskAlert.updateMany).toHaveBeenCalledWith({
+        where: {
+          taskId: 't-open',
+          weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+        },
+        data: {
+          severity: AlertSeverity.HIGH,
+          message: 'Alerte météo le 03/11/2026 : vent fort (55 km/h)',
+          suggestedDate: new Date('2026-11-05T00:00:00.000Z'),
+          weatherReasons: ['vent fort (55 km/h)'],
+        },
+      });
+      expect(mockPrisma.taskAlert.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['old-alert'] }, suggestedDate: { not: null } },
+        data: { suggestedDate: null, weatherReasons: [] },
+      });
+    });
+
+    it.each([TaskStatus.TERMINEE, TaskStatus.ANNULEE])(
+      'nettoie une suggestion devenue obsolète lorsque la tâche passe à %s',
+      async (status: TaskStatus) => {
+        mockWeatherService.getWeatherByCity.mockResolvedValue(
+          buildForecast([
+            buildDay({
+              date: '2026-11-03',
+              weatherCode: 95,
+              weatherDescription: 'Orage',
+            }),
+          ]),
+        );
+        mockPrisma.task.findMany.mockImplementation(
+          ({ where }: { where: { status: { in: TaskStatus[] } } }) => {
+            expect(where.status.in).not.toContain(status);
+            return Promise.resolve([]);
+          },
+        );
+        mockPrisma.taskAlert.findMany.mockResolvedValue([
+          {
+            id: 'old-alert',
+            taskId: 't-closed',
+            weatherDate: new Date('2026-11-03T00:00:00.000Z'),
+            suggestedDate: new Date('2026-11-04T00:00:00.000Z'),
+          },
+        ]);
+
+        await service.checkSite('site-1', 'Paris');
+
+        expect(mockPrisma.taskAlert.createMany).not.toHaveBeenCalled();
+        expect(mockPrisma.task.findMany).toHaveBeenCalledTimes(1);
+        expect(mockPrisma.taskAlert.updateMany).toHaveBeenCalledWith({
+          where: { id: { in: ['old-alert'] }, suggestedDate: { not: null } },
+          data: { suggestedDate: null, weatherReasons: [] },
+        });
+      },
+    );
 
     it('journalise et propage une indisponibilité météo sans fausse réussite', async () => {
       const error = new HttpException(

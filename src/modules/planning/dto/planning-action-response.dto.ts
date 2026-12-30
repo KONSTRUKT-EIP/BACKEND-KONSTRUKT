@@ -45,4 +45,26 @@ export class PlanningActionResponseDto {
     description: "Badge de l'action",
   })
   badge: ActionBadge;
+
+  @ApiProperty({
+    required: false,
+    example: '2026-03-11',
+    description: 'Date alternative suggérée uniquement selon la météo',
+  })
+  suggestedDate?: string;
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    example: ['vent fort (55 km/h)'],
+    description: 'Motifs météo ayant conduit à la suggestion',
+  })
+  weatherReasons?: string[];
+
+  @ApiProperty({
+    required: false,
+    description:
+      'La disponibilité et la possibilité de déplacer la tâche ne sont pas vérifiées',
+  })
+  suggestionNotice?: string;
 }

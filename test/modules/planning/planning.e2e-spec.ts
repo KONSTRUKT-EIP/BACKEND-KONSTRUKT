@@ -85,6 +85,7 @@ describe('Planning (e2e)', () => {
       findFirst: jest.Mock<any, any>;
       create: jest.Mock<any, any>;
       update: jest.Mock<any, any>;
+      updateMany: jest.Mock<any, any>;
     };
     $connect: jest.Mock<any, any>;
     $disconnect: jest.Mock<any, any>;
@@ -114,6 +115,7 @@ describe('Planning (e2e)', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       $connect: jest.fn(),
       $disconnect: jest.fn(),
