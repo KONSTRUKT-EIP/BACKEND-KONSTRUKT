@@ -32,8 +32,10 @@ import {
   SITE_PHOTO_MAX_SIZE,
   type UploadedPhoto,
 } from './site.service';
+import { SiteManagementService } from './application/site-management.service';
 import { CreateSiteDto } from './dto/create-site.dto';
 import { UpdateSiteDto } from './dto/update-site.dto';
+import { QuerySitesDto } from './dto/query-sites.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -51,7 +53,10 @@ import { SiteAction } from '../../shared/authorization/site-policies';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('sites')
 export class SiteController {
-  constructor(private readonly service: SiteService) {}
+  constructor(
+    private readonly service: SiteService,
+    private readonly siteManagement: SiteManagementService,
+  ) {}
 
   @Get()
   @Roles(
@@ -61,16 +66,12 @@ export class SiteController {
     UserRole.CONDUCTEUR_TRAVAUX,
   )
   @ApiOperation({ summary: 'Lister tous les chantiers' })
-  @ApiQuery({
-    name: 'organizationId',
-    required: false,
-    description: 'Filtrer par organisation',
-  })
+  @ApiQuery({ name: 'includeArchived', required: false, type: Boolean })
   @ApiResponse({ status: 200, description: 'Liste des chantiers' })
-  findAll(@Request() request: requestWithUser) {
-    return this.service.findAll(
+  findAll(@Query() query: QuerySitesDto, @Request() request: requestWithUser) {
+    return this.siteManagement.findAll(
       request.user.organizationId,
-      request.user.userId,
+      query.includeArchived,
     );
   }
 
@@ -83,11 +84,7 @@ export class SiteController {
   @ApiResponse({ status: 200, description: 'Chantier trouvé' })
   @ApiResponse({ status: 404, description: 'Introuvable' })
   findOne(@Param('id') id: string, @Request() request: requestWithUser) {
-    return this.service.findOne(
-      id,
-      request.user.organizationId,
-      request.user.userId,
-    );
+    return this.siteManagement.findOne(id, request.user.organizationId);
   }
 
   @Post()
@@ -95,11 +92,7 @@ export class SiteController {
   @ApiOperation({ summary: 'Créer un chantier' })
   @ApiResponse({ status: 201, description: 'Chantier créé' })
   create(@Body() dto: CreateSiteDto, @Request() request: requestWithUser) {
-    return this.service.create(
-      dto,
-      request.user.organizationId,
-      request.user.userId,
-    );
+    return this.siteManagement.create(dto, request.user.organizationId);
   }
 
   @Put(':id')
@@ -115,28 +108,19 @@ export class SiteController {
     @Body() dto: UpdateSiteDto,
     @Request() request: requestWithUser,
   ) {
-    return this.service.update(
-      id,
-      dto,
-      request.user.organizationId,
-      request.user.userId,
-    );
+    return this.siteManagement.update(id, dto, request.user.organizationId);
   }
 
   @Delete(':id')
   @UseGuards(SiteAccessGuard)
   @RequireSiteAccess('param', 'id')
   @SitePermission(SiteAction.DELETE_SITE)
-  @ApiOperation({ summary: 'Supprimer un chantier' })
+  @ApiOperation({ summary: 'Archiver un chantier' })
   @ApiParam({ name: 'id', description: 'UUID du chantier' })
-  @ApiResponse({ status: 200, description: 'Chantier supprimé' })
+  @ApiResponse({ status: 200, description: 'Chantier archivé' })
   @ApiResponse({ status: 404, description: 'Introuvable' })
-  remove(@Param('id') id: string, @Request() request: requestWithUser) {
-    return this.service.remove(
-      id,
-      request.user.organizationId,
-      request.user.userId,
-    );
+  archive(@Param('id') id: string, @Request() request: requestWithUser) {
+    return this.siteManagement.archive(id, request.user.organizationId);
   }
 
   @Get(':id/photo')
