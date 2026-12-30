@@ -114,7 +114,7 @@ export class WeatherService {
               'sunrise',
               'sunset',
             ].join(','),
-            timezone: 'Europe/Paris',
+            timezone: 'auto',
             forecast_days: 7,
           },
         }),

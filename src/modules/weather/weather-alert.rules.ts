@@ -76,10 +76,61 @@ export function buildWeatherAlertMessage(
   return `Alerte météo le ${frenchDate} : ${risk.reasons.join(', ')}`;
 }
 
-export function getDayRange(date: string): { gte: Date; lt: Date } {
-  const start = new Date(`${date}T00:00:00`);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+function localMidnightAsUtc(date: string, timeZone: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) {
+    throw new RangeError(`Date météo invalide : ${date}`);
+  }
+
+  const [, year, month, day] = match;
+  const targetTime = Date.UTC(Number(year), Number(month) - 1, Number(day));
+  if (new Date(targetTime).toISOString().slice(0, 10) !== date) {
+    throw new RangeError(`Date météo invalide : ${date}`);
+  }
+
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  let timestamp = targetTime;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = formatter.formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(
+      parts.map(({ type, value }) => [type, value]),
+    );
+    const representedTime = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+      Number(values.second),
+    );
+    const correction = targetTime - representedTime;
+    timestamp += correction;
+    if (correction === 0) {
+      break;
+    }
+  }
+
+  return new Date(timestamp);
+}
+
+export function getDayRange(
+  date: string,
+  timeZone: string,
+): { gte: Date; lt: Date } {
+  const start = localMidnightAsUtc(date, timeZone);
+  const nextDate = new Date(`${date}T00:00:00.000Z`);
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+  const end = localMidnightAsUtc(nextDate.toISOString().slice(0, 10), timeZone);
 
   return { gte: start, lt: end };
 }
